@@ -578,12 +578,6 @@ function buildScene(
       emissive: isCut ? 0x401607 : 0x3d2a08,
       emissiveIntensity: 0.75,
     })
-    const faintMat = new THREE.MeshBasicMaterial({
-      color: 0xd8cbb4,
-      transparent: true,
-      opacity: 0.1,
-      depthWrite: false,
-    })
     const ghostMat = new THREE.MeshBasicMaterial({
       color: 0x8fb6c8,
       transparent: true,
@@ -598,7 +592,6 @@ function buildScene(
     })
 
     if (deltaMode) {
-      addMesh(plainTop, faintMat)
       addMesh(addedTop, addedMat)
       addMesh(ghostCells, removedGhostMat, ghostGeo)
     } else {
@@ -1043,9 +1036,13 @@ export default function Viewer3D({
         {t(lang, 'resetView')}
       </button>
 
+      {deltaOnly && cutActive && delta.addedCount === 0 && delta.removedCount === 0 && (
+        <div className="no-changes">{t(lang, 'noChanges')}</div>
+      )}
+
       <div className="view3d-bar">
         <div className="foot-legend vd-legend">
-          <span>
+          <span className={deltaOnly ? 'is-muted' : ''}>
             <i
               className="sw"
               style={{ background: cut === 'shape' ? '#bf5738' : '#c8bca6' }}

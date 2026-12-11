@@ -492,11 +492,11 @@ export default function App() {
               t(lang, 'orbitHint')
             ) : (
               <div className="foot-legend">
-                <span>
+                <span className={deltaOnly ? 'is-muted' : ''}>
                   <i className="sw" style={{ background: '#bdb09a' }} />
                   {t(lang, 'keepLegend')}
                 </span>
-                <span>
+                <span className={deltaOnly ? 'is-muted' : ''}>
                   <i className="sw" style={{ background: '#b44a31' }} />
                   {t(lang, 'redLegend')}
                 </span>

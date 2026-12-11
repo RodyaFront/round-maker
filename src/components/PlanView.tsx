@@ -27,7 +27,6 @@ interface Props {
 const KEEP = '#bdb09a'
 const CUT = '#b44a31'
 const ADDED = '#ffd166'
-const FAINT = 'rgba(189,176,154,0.12)'
 const GHOST_FILL = 'rgba(143,182,200,0.46)'
 const REMOVED_FILL = 'rgba(224,138,114,0.5)'
 const ACCENT = '#e2c07a'
@@ -133,7 +132,6 @@ function drawBase(
         const added = delta.added[col + nx * row] === 1
         if (deltaOnly) {
           if (added) ctx.fillStyle = ADDED
-          else if (inside) ctx.fillStyle = FAINT
           else continue
         } else {
           ctx.fillStyle = inside ? (added ? ADDED : KEEP) : CUT
@@ -305,6 +303,12 @@ export default function PlanView({
     [axis, grid, layerIdx],
   )
   const isY = axis === 'y'
+  const noChanges =
+    deltaOnly &&
+    isY &&
+    delta !== null &&
+    delta.addedCount === 0 &&
+    delta.removedCount === 0
 
   useEffect(() => {
     const el = wrapRef.current
@@ -516,6 +520,8 @@ export default function PlanView({
         <canvas ref={overRef} className="slice-overlay" />
 
         <ViewSwitch view={view} onView={onView} />
+
+        {noChanges && <div className="no-changes">{t(lang, 'noChanges')}</div>}
 
         {hoverText && (
           <div className="hover-info">
