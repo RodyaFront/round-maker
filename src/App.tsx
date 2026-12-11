@@ -183,7 +183,7 @@ export default function App() {
     defaultLayerFor(BOOT_AXIS, BOOT_GRID, BOOT_PARAMS.kind),
   )
   const [ghost, setGhost] = useState(true)
-  const [deltaOnly, setDeltaOnly] = useState(false)
+  const [layerOnly, setLayerOnly] = useState(false)
   const [projection, setProjection] = useState<Projection>('persp')
 
   const undoStackRef = useRef<PlanSnapshot[]>([])
@@ -384,7 +384,7 @@ export default function App() {
     setAxis('z')
     setProjection('persp')
     setGhost(true)
-    setDeltaOnly(false)
+    setLayerOnly(false)
     const dims = computeDims(DEFAULTS)
     setLayerY(defaultYLayer(DEFAULTS.kind, dims))
     setSliceLayer(defaultLayerFor('z', dims, DEFAULTS.kind))
@@ -457,9 +457,9 @@ export default function App() {
                 layerTop={effectiveLayerY}
                 onLayerTop={setLayerY}
                 ghost={ghost}
-                deltaOnly={deltaOnly}
+                layerOnly={layerOnly}
                 onGhost={setGhost}
-                onDeltaOnly={setDeltaOnly}
+                onLayerOnly={setLayerOnly}
                 projection={projection}
                 onProjection={setProjection}
                 view={view}
@@ -478,9 +478,9 @@ export default function App() {
                   else setSliceLayer(v)
                 }}
                 ghost={ghost}
-                deltaOnly={deltaOnly}
+                layerOnly={layerOnly}
                 onGhost={setGhost}
-                onDeltaOnly={setDeltaOnly}
+                onLayerOnly={setLayerOnly}
                 view={view}
                 onView={setView}
               />
@@ -492,11 +492,11 @@ export default function App() {
               t(lang, 'orbitHint')
             ) : (
               <div className="foot-legend">
-                <span className={deltaOnly ? 'is-muted' : ''}>
+                <span>
                   <i className="sw" style={{ background: '#bdb09a' }} />
                   {t(lang, 'keepLegend')}
                 </span>
-                <span className={deltaOnly ? 'is-muted' : ''}>
+                <span className={layerOnly ? 'is-muted' : ''}>
                   <i className="sw" style={{ background: '#b44a31' }} />
                   {t(lang, 'redLegend')}
                 </span>
@@ -508,13 +508,9 @@ export default function App() {
                   <i className="sw" style={{ background: '#ffd166' }} />
                   {t(lang, 'addedCells')}
                 </span>
-                <span className={axis === 'y' && ghost && !deltaOnly ? '' : 'is-muted'}>
+                <span className={axis === 'y' && ghost ? '' : 'is-muted'}>
                   <i className="sw" style={{ background: '#8fb6c8' }} />
                   {t(lang, 'ghostLayer')}
-                </span>
-                <span className={axis === 'y' && deltaOnly ? '' : 'is-muted'}>
-                  <i className="sw" style={{ background: '#e08a72' }} />
-                  {t(lang, 'removedCells')}
                 </span>
                 <span className="foot-sep">·</span>
                 <span className="foot-hint">{t(lang, 'planHint')}</span>

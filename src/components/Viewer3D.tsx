@@ -15,9 +15,9 @@ interface Props {
   layerTop: number
   onLayerTop: (v: number) => void
   ghost: boolean
-  deltaOnly: boolean
+  layerOnly: boolean
   onGhost: (v: boolean) => void
-  onDeltaOnly: (v: boolean) => void
+  onLayerOnly: (v: boolean) => void
   projection: Projection
   onProjection: (p: Projection) => void
   view: View
@@ -482,7 +482,7 @@ function buildScene(
   cut: CutMode,
   maxJ: number,
   ghost: boolean,
-  deltaOnly: boolean,
+  layerOnly: boolean,
   delta: LayerDelta,
 ) {
   if (!grid.cells || !grid.surface) return
@@ -491,7 +491,7 @@ function buildScene(
   const isCut = cut === 'shape'
   const vis = visibleCells(grid, maxJ)
   const cutActive = maxJ < ny - 1
-  const deltaMode = deltaOnly && cutActive
+  const deltaMode = layerOnly && cutActive
   const topCells: number[] = []
   const bodyCells: number[] = []
   for (let q = 0; q < vis.length; q++) {
@@ -516,7 +516,7 @@ function buildScene(
   }
 
   const ghostCells: number[] = []
-  if (cutActive && maxJ > 0 && (ghost || deltaMode)) {
+  if (cutActive && maxJ > 0 && ghost) {
     for (let k = 0; k < grid.nz; k++) {
       for (let i = 0; i < nx; i++) {
         if (delta.removed[i + nx * k]) {
@@ -584,16 +584,11 @@ function buildScene(
       opacity: 0.42,
       depthWrite: false,
     })
-    const removedGhostMat = new THREE.MeshBasicMaterial({
-      color: 0xe08a72,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    })
 
     if (deltaMode) {
+      addMesh(plainTop, topMat)
       addMesh(addedTop, addedMat)
-      addMesh(ghostCells, removedGhostMat, ghostGeo)
+      if (ghost) addMesh(ghostCells, ghostMat, ghostGeo)
     } else {
       addMesh(bodyCells, bodyMat)
       if (cutActive) {
@@ -702,9 +697,9 @@ export default function Viewer3D({
   layerTop,
   onLayerTop,
   ghost,
-  deltaOnly,
+  layerOnly,
   onGhost,
-  onDeltaOnly,
+  onLayerOnly,
   projection,
   onProjection,
   view,
@@ -963,7 +958,7 @@ export default function Viewer3D({
     const s = sceneRef.current
     if (!s) return
     disposeGroup(s.group)
-    buildScene(s.group, grid, cut, maxJ, ghost, deltaOnly, delta)
+    buildScene(s.group, grid, cut, maxJ, ghost, layerOnly, delta)
 
     const sig = `${grid.sx}x${grid.sy}x${grid.sz}`
     if (!s.lastFit || forceFit.current) {
@@ -979,7 +974,7 @@ export default function Viewer3D({
       s.controls.update()
       s.lastSy = grid.sy
     }
-  }, [grid, cut, maxJ, ghost, deltaOnly, delta, fitTick])
+  }, [grid, cut, maxJ, ghost, layerOnly, delta, fitTick])
 
   useEffect(() => {
     const s = sceneRef.current
@@ -1036,20 +1031,16 @@ export default function Viewer3D({
         {t(lang, 'resetView')}
       </button>
 
-      {deltaOnly && cutActive && delta.addedCount === 0 && delta.removedCount === 0 && (
-        <div className="no-changes">{t(lang, 'noChanges')}</div>
-      )}
-
       <div className="view3d-bar">
         <div className="foot-legend vd-legend">
-          <span className={deltaOnly ? 'is-muted' : ''}>
+          <span className={layerOnly ? 'is-muted' : ''}>
             <i
               className="sw"
               style={{ background: cut === 'shape' ? '#bf5738' : '#c8bca6' }}
             />
             {t(lang, cut === 'shape' ? 'redLegend' : 'keepLegend')}
           </span>
-          <span className={cutActive && !deltaOnly ? '' : 'is-muted'}>
+          <span className={cutActive ? '' : 'is-muted'}>
             <i
               className="sw"
               style={{ background: cut === 'shape' ? '#ff9458' : '#f0b03a' }}
@@ -1063,13 +1054,9 @@ export default function Viewer3D({
             />
             {t(lang, 'addedCells')}
           </span>
-          <span className={cutActive && ghost && !deltaOnly && maxJ > 0 ? '' : 'is-muted'}>
+          <span className={cutActive && ghost && maxJ > 0 ? '' : 'is-muted'}>
             <i className="sw" style={{ background: '#8fb6c8' }} />
             {t(lang, 'ghostLayer')}
-          </span>
-          <span className={cutActive && deltaOnly ? '' : 'is-muted'}>
-            <i className="sw" style={{ background: '#e08a72' }} />
-            {t(lang, 'removedCells')}
           </span>
           <span>
             <i className="sw sw-line" />
@@ -1089,6 +1076,8 @@ export default function Viewer3D({
                 className="delta-counts"
                 title={`${t(lang, 'addedCells')} / ${t(lang, 'removedCells')}`}
               >
+                {' · '}
+                {t(lang, 'cellsShort')} {delta.total}
                 {' · '}
                 <b className="delta-add">+{delta.addedCount}</b>
                 {delta.removedCount > 0 && (
@@ -1140,11 +1129,11 @@ export default function Viewer3D({
             </button>
             <button
               type="button"
-              className={`toggle-chip${deltaOnly ? ' on' : ''}`}
-              onClick={() => onDeltaOnly(!deltaOnly)}
-              aria-pressed={deltaOnly}
+              className={`toggle-chip${layerOnly ? ' on' : ''}`}
+              onClick={() => onLayerOnly(!layerOnly)}
+              aria-pressed={layerOnly}
             >
-              {t(lang, 'deltaOnly')}
+              {t(lang, 'layerOnly')}
             </button>
           </div>
         </div>

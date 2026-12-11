@@ -336,6 +336,7 @@ export interface LayerDelta {
   removed: Uint8Array
   addedCount: number
   removedCount: number
+  total: number
 }
 
 /** Differences between the Y cell layer and the layer below it. */
@@ -343,16 +344,18 @@ export function layerDelta(g: Grid, layer: number): LayerDelta {
   const added = new Uint8Array(g.nx * g.nz)
   const removed = new Uint8Array(g.nx * g.nz)
   if (!g.cells) {
-    return { added, removed, addedCount: 0, removedCount: 0 }
+    return { added, removed, addedCount: 0, removedCount: 0, total: 0 }
   }
   const L = clamp(Math.round(layer), 0, Math.max(0, g.ny - 1))
   let addedCount = 0
   let removedCount = 0
+  let total = 0
   for (let k = 0; k < g.nz; k++) {
     for (let i = 0; i < g.nx; i++) {
       const cur = g.cells[i + g.nx * (L + g.ny * k)] === 1
       const prev = L > 0 && g.cells[i + g.nx * (L - 1 + g.ny * k)] === 1
       const id = i + g.nx * k
+      if (cur) total++
       if (cur && !prev) {
         added[id] = 1
         addedCount++
@@ -362,5 +365,5 @@ export function layerDelta(g: Grid, layer: number): LayerDelta {
       }
     }
   }
-  return { added, removed, addedCount, removedCount }
+  return { added, removed, addedCount, removedCount, total }
 }

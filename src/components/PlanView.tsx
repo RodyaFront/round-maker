@@ -17,9 +17,9 @@ interface Props {
   onAxis: (a: Axis) => void
   onLayer: (n: number) => void
   ghost: boolean
-  deltaOnly: boolean
+  layerOnly: boolean
   onGhost: (v: boolean) => void
-  onDeltaOnly: (v: boolean) => void
+  onLayerOnly: (v: boolean) => void
   view: View
   onView: (v: View) => void
 }
@@ -28,7 +28,6 @@ const KEEP = '#bdb09a'
 const CUT = '#b44a31'
 const ADDED = '#ffd166'
 const GHOST_FILL = 'rgba(143,182,200,0.46)'
-const REMOVED_FILL = 'rgba(224,138,114,0.5)'
 const ACCENT = '#e2c07a'
 
 interface ViewGeom {
@@ -115,7 +114,7 @@ function drawBase(
   size: Size,
   delta: LayerDelta | null,
   ghost: boolean,
-  deltaOnly: boolean,
+  layerOnly: boolean,
 ) {
   const { cols, rows, scale, originX, originY, cell } = v
 
@@ -130,17 +129,17 @@ function drawBase(
         const { i, j, k } = cellAt(grid, axis, layer, col, row)
         const inside = isInsideAt(grid, i, j, k)
         const added = delta.added[col + nx * row] === 1
-        if (deltaOnly) {
-          if (added) ctx.fillStyle = ADDED
-          else continue
+        if (layerOnly) {
+          if (!inside) continue
+          ctx.fillStyle = added ? ADDED : KEEP
         } else {
           ctx.fillStyle = inside ? (added ? ADDED : KEEP) : CUT
         }
         ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
       }
     }
-    if (deltaOnly || ghost) {
-      ctx.fillStyle = deltaOnly ? REMOVED_FILL : GHOST_FILL
+    if (ghost) {
+      ctx.fillStyle = GHOST_FILL
       for (let row = 0; row < rows; row++) {
         const py = originY + row * scale
         for (let col = 0; col < cols; col++) {
@@ -269,9 +268,9 @@ export default function PlanView({
   onAxis,
   onLayer,
   ghost,
-  deltaOnly,
+  layerOnly,
   onGhost,
-  onDeltaOnly,
+  onLayerOnly,
   view,
   onView,
 }: Props) {
@@ -303,12 +302,6 @@ export default function PlanView({
     [axis, grid, layerIdx],
   )
   const isY = axis === 'y'
-  const noChanges =
-    deltaOnly &&
-    isY &&
-    delta !== null &&
-    delta.addedCount === 0 &&
-    delta.removedCount === 0
 
   useEffect(() => {
     const el = wrapRef.current
@@ -347,8 +340,8 @@ export default function PlanView({
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size.w, size.h)
-    drawBase(ctx, grid, cut, axis, layerIdx, v, size, delta, ghost, deltaOnly)
-  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan, delta, ghost, deltaOnly])
+    drawBase(ctx, grid, cut, axis, layerIdx, v, size, delta, ghost, layerOnly)
+  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan, delta, ghost, layerOnly])
 
   useEffect(() => {
     const cvs = overRef.current
@@ -521,8 +514,6 @@ export default function PlanView({
 
         <ViewSwitch view={view} onView={onView} />
 
-        {noChanges && <div className="no-changes">{t(lang, 'noChanges')}</div>}
-
         {hoverText && (
           <div className="hover-info">
             <span>{hoverText.cell}</span>
@@ -567,6 +558,8 @@ export default function PlanView({
                   className="delta-counts"
                   title={`${t(lang, 'addedCells')} / ${t(lang, 'removedCells')}`}
                 >
+                  {' · '}
+                  {t(lang, 'cellsShort')} {delta.total}
                   {' · '}
                   <b className="delta-add">+{delta.addedCount}</b>
                   {delta.removedCount > 0 && (
@@ -620,12 +613,12 @@ export default function PlanView({
             </button>
             <button
               type="button"
-              className={`toggle-chip${deltaOnly && isY ? ' on' : ''}`}
-              onClick={() => onDeltaOnly(!deltaOnly)}
+              className={`toggle-chip${layerOnly && isY ? ' on' : ''}`}
+              onClick={() => onLayerOnly(!layerOnly)}
               disabled={!isY}
-              aria-pressed={deltaOnly}
+              aria-pressed={layerOnly}
             >
-              {t(lang, 'deltaOnly')}
+              {t(lang, 'layerOnly')}
             </button>
           </div>
         </div>
