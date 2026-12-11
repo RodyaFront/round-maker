@@ -77,6 +77,12 @@ function defaultLayerFor(
   return Math.floor((axis === 'x' ? d.nx : d.nz) / 2)
 }
 
+function defaultYLayer(kind: ShapeKind, d: { ny: number }): number {
+  if (kind === 'dome') return 0
+  if (kind === 'sphere') return Math.floor(d.ny / 2)
+  return Math.max(0, d.ny - 1)
+}
+
 function detectLang(): Lang {
   try {
     const saved = localStorage.getItem('rm.lang')
@@ -90,7 +96,13 @@ function detectLang(): Lang {
   return 'ru'
 }
 
-function readHash(): { params: Params; lang: Lang; view: View; unit: Unit } | null {
+function readHash(): {
+  params: Params
+  lang: Lang
+  view: View
+  unit: Unit
+  layerY: number
+} | null {
   if (typeof location === 'undefined' || !location.hash) return null
   const q = new URLSearchParams(location.hash.slice(1))
   const params: Params = { ...DEFAULTS }
@@ -121,13 +133,24 @@ function readHash(): { params: Params; lang: Lang; view: View; unit: Unit } | nu
   const unitQ = q.get('unit')
   const unit: Unit = unitQ === 'voxels' || unitQ === 'blocks' ? unitQ : params.kind === 'sphere' ? 'voxels' : 'blocks'
 
-  return { params, lang, view, unit }
+  const dims = computeDims(params)
+  let layerY = defaultYLayer(params.kind, dims)
+  const lyRaw = q.get('ly')
+  if (lyRaw) {
+    const n = Number(lyRaw)
+    if (Number.isFinite(n)) {
+      layerY = Math.max(0, Math.min(dims.ny - 1, Math.round(n)))
+    }
+  }
+
+  return { params, lang, view, unit, layerY }
 }
 
 const BOOT = readHash()
 const BOOT_PARAMS = BOOT?.params ?? DEFAULTS
 const BOOT_GRID = computeDims(BOOT_PARAMS)
 const BOOT_AXIS = defaultAxis(BOOT_PARAMS.kind)
+const BOOT_LAYER_Y = BOOT?.layerY ?? defaultYLayer(BOOT_PARAMS.kind, BOOT_GRID)
 
 function Logo() {
   return (
@@ -155,10 +178,12 @@ export default function App() {
       BOOT_PARAMS.height === BOOT_PARAMS.depth,
   )
   const [axis, setAxis] = useState<Axis>(BOOT_AXIS)
-  const [layer, setLayer] = useState(() =>
+  const [layerY, setLayerY] = useState<number>(BOOT_LAYER_Y)
+  const [sliceLayer, setSliceLayer] = useState(() =>
     defaultLayerFor(BOOT_AXIS, BOOT_GRID, BOOT_PARAMS.kind),
   )
-  const [layer3d, setLayer3d] = useState<number | null>(null)
+  const [ghost, setGhost] = useState(true)
+  const [deltaOnly, setDeltaOnly] = useState(false)
   const [projection, setProjection] = useState<Projection>('persp')
 
   const undoStackRef = useRef<PlanSnapshot[]>([])
@@ -171,6 +196,11 @@ export default function App() {
   currentSnapRef.current = { params, heightAuto, sphereUniform }
 
   const grid = useMemo(() => buildGrid(params), [params])
+  const effectiveLayerY = Math.min(Math.max(0, layerY), Math.max(0, grid.ny - 1))
+
+  useEffect(() => {
+    if (layerY > grid.ny - 1) setLayerY(Math.max(0, grid.ny - 1))
+  }, [grid.ny, layerY])
 
   useEffect(() => {
     try {
@@ -189,12 +219,13 @@ export default function App() {
     q.set('lang', lang)
     q.set('view', view)
     q.set('unit', unit)
+    q.set('ly', String(effectiveLayerY))
     try {
       history.replaceState(null, '', `#${q.toString()}`)
     } catch {
       /* ignore */
     }
-  }, [params, lang, view, unit])
+  }, [params, lang, view, unit, effectiveLayerY])
 
   useEffect(() => {
     const snap: PlanSnapshot = { params, heightAuto, sphereUniform }
@@ -282,10 +313,11 @@ export default function App() {
         next.height === next.depth,
     )
     setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
-    setLayer3d(null)
+    const dims = computeDims(next)
+    setLayerY(defaultYLayer(kind, dims))
     const a = defaultAxis(kind)
     setAxis(a)
-    setLayer(defaultLayerFor(a, computeDims(next), kind))
+    if (a !== 'y') setSliceLayer(defaultLayerFor(a, dims, kind))
   }
 
   const onDim = (key: 'width' | 'height' | 'depth' | 'sphere', voxels: number) => {
@@ -339,7 +371,7 @@ export default function App() {
 
   const onAxis = (a: Axis) => {
     setAxis(a)
-    setLayer(defaultLayerFor(a, grid, params.kind))
+    if (a !== 'y') setSliceLayer(defaultLayerFor(a, grid, params.kind))
   }
 
   const onReset = () => {
@@ -350,9 +382,12 @@ export default function App() {
     setUnit('blocks')
     setView('3d')
     setAxis('z')
-    setLayer3d(null)
     setProjection('persp')
-    setLayer(defaultLayerFor('z', computeDims(DEFAULTS), DEFAULTS.kind))
+    setGhost(true)
+    setDeltaOnly(false)
+    const dims = computeDims(DEFAULTS)
+    setLayerY(defaultYLayer(DEFAULTS.kind, dims))
+    setSliceLayer(defaultLayerFor('z', dims, DEFAULTS.kind))
   }
 
   return (
@@ -419,8 +454,12 @@ export default function App() {
                 grid={grid}
                 cut={params.cut}
                 lang={lang}
-                layerTop={layer3d}
-                onLayerTop={setLayer3d}
+                layerTop={effectiveLayerY}
+                onLayerTop={setLayerY}
+                ghost={ghost}
+                deltaOnly={deltaOnly}
+                onGhost={setGhost}
+                onDeltaOnly={setDeltaOnly}
                 projection={projection}
                 onProjection={setProjection}
                 view={view}
@@ -432,9 +471,16 @@ export default function App() {
                 cut={params.cut}
                 lang={lang}
                 axis={axis}
-                layer={layer}
+                layer={axis === 'y' ? effectiveLayerY : sliceLayer}
                 onAxis={onAxis}
-                onLayer={setLayer}
+                onLayer={(v) => {
+                  if (axis === 'y') setLayerY(v)
+                  else setSliceLayer(v)
+                }}
+                ghost={ghost}
+                deltaOnly={deltaOnly}
+                onGhost={setGhost}
+                onDeltaOnly={setDeltaOnly}
                 view={view}
                 onView={setView}
               />
@@ -458,6 +504,20 @@ export default function App() {
                   <i className="sw sw-line" />
                   {t(lang, 'blockGridLegend')}
                 </span>
+                {axis === 'y' && (
+                  <>
+                    <span>
+                      <i className="sw" style={{ background: '#ffd166' }} />
+                      {t(lang, 'addedCells')}
+                    </span>
+                    {ghost && (
+                      <span>
+                        <i className="sw" style={{ background: '#8fb6c8' }} />
+                        {t(lang, 'ghostLayer')}
+                      </span>
+                    )}
+                  </>
+                )}
                 <span className="foot-sep">·</span>
                 <span className="foot-hint">{t(lang, 'planHint')}</span>
               </div>

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { CutMode, Grid } from '../geometry'
-import { visibleCells } from '../geometry'
+import type { CutMode, Grid, LayerDelta } from '../geometry'
+import { layerDelta, visibleCells } from '../geometry'
 import type { Lang } from '../i18n'
 import { t } from '../i18n'
 import type { Projection, View } from '../types'
@@ -12,8 +12,12 @@ interface Props {
   grid: Grid
   cut: CutMode
   lang: Lang
-  layerTop: number | null
+  layerTop: number
   onLayerTop: (v: number) => void
+  ghost: boolean
+  deltaOnly: boolean
+  onGhost: (v: boolean) => void
+  onDeltaOnly: (v: boolean) => void
   projection: Projection
   onProjection: (p: Projection) => void
   view: View
@@ -472,13 +476,22 @@ function pickGizmo(gizmo: Gizmo, clientX: number, clientY: number): THREE.Object
   return hit ? hit.object : null
 }
 
-function buildScene(group: THREE.Group, grid: Grid, cut: CutMode, maxJ: number) {
+function buildScene(
+  group: THREE.Group,
+  grid: Grid,
+  cut: CutMode,
+  maxJ: number,
+  ghost: boolean,
+  deltaOnly: boolean,
+  delta: LayerDelta,
+) {
   if (!grid.cells || !grid.surface) return
   if (grid.surfaceCount > 400_000) return
   const { n, nx, ny, sx, sy, sz } = grid
   const isCut = cut === 'shape'
   const vis = visibleCells(grid, maxJ)
   const cutActive = maxJ < ny - 1
+  const deltaMode = deltaOnly && cutActive
   const topCells: number[] = []
   const bodyCells: number[] = []
   for (let q = 0; q < vis.length; q++) {
@@ -493,15 +506,40 @@ function buildScene(group: THREE.Group, grid: Grid, cut: CutMode, maxJ: number) 
     bodyCells.push(idx)
   }
 
+  const plainTop: number[] = []
+  const addedTop: number[] = []
+  for (const idx of topCells) {
+    const i = idx % nx
+    const k = Math.floor(idx / (nx * ny))
+    if (delta.added[i + nx * k]) addedTop.push(idx)
+    else plainTop.push(idx)
+  }
+
+  const ghostCells: number[] = []
+  if (cutActive && maxJ > 0 && (ghost || deltaMode)) {
+    for (let k = 0; k < grid.nz; k++) {
+      for (let i = 0; i < nx; i++) {
+        if (delta.removed[i + nx * k]) {
+          ghostCells.push(i + nx * ((maxJ - 1) + ny * k))
+        }
+      }
+    }
+  }
+
   if (vis.length > 0) {
     const gap = Math.max(0.035, n * 0.032)
     const cube = Math.max(0.06, n - gap)
     const geo = new THREE.BoxGeometry(cube, cube, cube)
+    const ghostGeo = new THREE.BoxGeometry(cube + 0.05, cube + 0.05, cube + 0.05)
     const m = new THREE.Matrix4()
 
-    const addMesh = (indices: number[], material: THREE.Material) => {
+    const addMesh = (
+      indices: number[],
+      material: THREE.Material,
+      geometry: THREE.BufferGeometry = geo,
+    ) => {
       if (!indices.length) return
-      const mesh = new THREE.InstancedMesh(geo, material, indices.length)
+      const mesh = new THREE.InstancedMesh(geometry, material, indices.length)
       mesh.frustumCulled = false
       for (let q = 0; q < indices.length; q++) {
         const idx = indices[q]
@@ -526,17 +564,50 @@ function buildScene(group: THREE.Group, grid: Grid, cut: CutMode, maxJ: number) 
       emissive: isCut ? 0x2a0a04 : 0x000000,
       emissiveIntensity: isCut ? 0.5 : 0,
     })
-    addMesh(bodyCells, bodyMat)
+    const topMat = new THREE.MeshStandardMaterial({
+      color: isCut ? 0xff9458 : 0xf0b03a,
+      roughness: isCut ? 0.5 : 0.7,
+      metalness: 0.04,
+      emissive: isCut ? 0x401607 : 0x3d2a08,
+      emissiveIntensity: isCut ? 0.55 : 0.7,
+    })
+    const addedMat = new THREE.MeshStandardMaterial({
+      color: isCut ? 0xffc08a : 0xffd166,
+      roughness: 0.62,
+      metalness: 0.04,
+      emissive: isCut ? 0x401607 : 0x3d2a08,
+      emissiveIntensity: 0.75,
+    })
+    const faintMat = new THREE.MeshBasicMaterial({
+      color: 0xd8cbb4,
+      transparent: true,
+      opacity: 0.1,
+      depthWrite: false,
+    })
+    const ghostMat = new THREE.MeshBasicMaterial({
+      color: 0x8fb6c8,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    })
+    const removedGhostMat = new THREE.MeshBasicMaterial({
+      color: 0xe08a72,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    })
 
-    if (topCells.length > 0) {
-      const topMat = new THREE.MeshStandardMaterial({
-        color: isCut ? 0xff9458 : 0xf0b03a,
-        roughness: isCut ? 0.5 : 0.7,
-        metalness: 0.04,
-        emissive: isCut ? 0x401607 : 0x3d2a08,
-        emissiveIntensity: isCut ? 0.55 : 0.7,
-      })
-      addMesh(topCells, topMat)
+    if (deltaMode) {
+      addMesh(plainTop, faintMat)
+      addMesh(addedTop, addedMat)
+      addMesh(ghostCells, removedGhostMat, ghostGeo)
+    } else {
+      addMesh(bodyCells, bodyMat)
+      if (cutActive) {
+        addMesh(plainTop, topMat)
+        addMesh(addedTop, addedMat)
+        if (ghost) addMesh(ghostCells, ghostMat, ghostGeo)
+      }
     }
   }
   // floor
@@ -637,6 +708,10 @@ export default function Viewer3D({
   lang,
   layerTop,
   onLayerTop,
+  ghost,
+  deltaOnly,
+  onGhost,
+  onDeltaOnly,
   projection,
   onProjection,
   view,
@@ -651,10 +726,8 @@ export default function Viewer3D({
   const [fitTick, setFitTick] = useState(0)
   const [contextLost, setContextLost] = useState(false)
 
-  const maxJ =
-    layerTop == null
-      ? Math.max(0, grid.ny - 1)
-      : Math.max(0, Math.min(grid.ny - 1, Math.floor(layerTop)))
+  const maxJ = Math.max(0, Math.min(grid.ny - 1, Math.floor(layerTop)))
+  const delta = useMemo(() => layerDelta(grid, maxJ), [grid, maxJ])
 
   useEffect(() => {
     const host = hostRef.current
@@ -896,7 +969,7 @@ export default function Viewer3D({
     const s = sceneRef.current
     if (!s) return
     disposeGroup(s.group)
-    buildScene(s.group, grid, cut, maxJ)
+    buildScene(s.group, grid, cut, maxJ, ghost, deltaOnly, delta)
 
     const sig = `${grid.sx}x${grid.sy}x${grid.sz}`
     if (!s.lastFit || forceFit.current) {
@@ -912,7 +985,7 @@ export default function Viewer3D({
       s.controls.update()
       s.lastSy = grid.sy
     }
-  }, [grid, cut, maxJ, fitTick])
+  }, [grid, cut, maxJ, ghost, deltaOnly, delta, fitTick])
 
   useEffect(() => {
     const s = sceneRef.current
@@ -978,13 +1051,31 @@ export default function Viewer3D({
             />
             {t(lang, cut === 'shape' ? 'redLegend' : 'keepLegend')}
           </span>
-          {maxJ < grid.ny - 1 && (
+          {maxJ < grid.ny - 1 && !deltaOnly && (
             <span>
               <i
                 className="sw"
                 style={{ background: cut === 'shape' ? '#ff9458' : '#f0b03a' }}
               />
               {t(lang, 'currentLayer')}
+            </span>
+          )}
+          {maxJ < grid.ny - 1 && delta.addedCount > 0 && (
+            <span>
+              <i
+                className="sw"
+                style={{ background: cut === 'shape' ? '#ffc08a' : '#ffd166' }}
+              />
+              {t(lang, 'addedCells')}
+            </span>
+          )}
+          {maxJ < grid.ny - 1 && delta.removedCount > 0 && (deltaOnly || ghost) && (
+            <span>
+              <i
+                className="sw"
+                style={{ background: deltaOnly ? '#e08a72' : '#8fb6c8' }}
+              />
+              {t(lang, deltaOnly ? 'removedCells' : 'ghostLayer')}
             </span>
           )}
           <span>
@@ -1001,6 +1092,19 @@ export default function Viewer3D({
             <span className="layer-detail">
               Y {maxJ * grid.n}–{maxJ * grid.n + grid.n - 1} · {t(lang, 'block')}{' '}
               {Math.floor((maxJ * grid.n) / 16)}
+              <span
+                className="delta-counts"
+                title={`${t(lang, 'addedCells')} / ${t(lang, 'removedCells')}`}
+              >
+                {' · '}
+                <b className="delta-add">+{delta.addedCount}</b>
+                {delta.removedCount > 0 && (
+                  <>
+                    {' / '}
+                    <b className="delta-rem">−{delta.removedCount}</b>
+                  </>
+                )}
+              </span>
             </span>
           </div>
           <div className="layer-control">
@@ -1031,6 +1135,24 @@ export default function Viewer3D({
               onChange={(e) => onLayerTop(Number(e.target.value))}
               aria-label={t(lang, 'layer')}
             />
+          </div>
+          <div className="layer-toggles">
+            <button
+              type="button"
+              className={`toggle-chip${ghost ? ' on' : ''}`}
+              onClick={() => onGhost(!ghost)}
+              aria-pressed={ghost}
+            >
+              {t(lang, 'ghostLayer')}
+            </button>
+            <button
+              type="button"
+              className={`toggle-chip${deltaOnly ? ' on' : ''}`}
+              onClick={() => onDeltaOnly(!deltaOnly)}
+              aria-pressed={deltaOnly}
+            >
+              {t(lang, 'deltaOnly')}
+            </button>
           </div>
         </div>
 

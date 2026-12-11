@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import type { CutMode, Grid } from '../geometry'
-import { clamp } from '../geometry'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CutMode, Grid, LayerDelta } from '../geometry'
+import { clamp, layerDelta } from '../geometry'
 import type { Lang } from '../i18n'
 import { t } from '../i18n'
 import type { Axis, View } from '../types'
@@ -16,12 +16,20 @@ interface Props {
   layer: number
   onAxis: (a: Axis) => void
   onLayer: (n: number) => void
+  ghost: boolean
+  deltaOnly: boolean
+  onGhost: (v: boolean) => void
+  onDeltaOnly: (v: boolean) => void
   view: View
   onView: (v: View) => void
 }
 
 const KEEP = '#bdb09a'
 const CUT = '#b44a31'
+const ADDED = '#ffd166'
+const FAINT = 'rgba(189,176,154,0.12)'
+const GHOST_FILL = 'rgba(143,182,200,0.46)'
+const REMOVED_FILL = 'rgba(224,138,114,0.5)'
 const ACCENT = '#e2c07a'
 
 interface ViewGeom {
@@ -106,24 +114,58 @@ function drawBase(
   layer: number,
   v: ViewGeom,
   size: Size,
+  delta: LayerDelta | null,
+  ghost: boolean,
+  deltaOnly: boolean,
 ) {
   const { cols, rows, scale, originX, originY, cell } = v
 
   ctx.fillStyle = 'rgba(8,13,17,0.5)'
   ctx.fillRect(originX, originY, cols * scale, rows * scale)
 
-  let lastKept: boolean | null = null
-  for (let row = 0; row < rows; row++) {
-    const py = originY + row * scale
-    for (let col = 0; col < cols; col++) {
-      const { i, j, k } = cellAt(grid, axis, layer, col, row)
-      const inside = isInsideAt(grid, i, j, k)
-      const kept = cut === 'around' ? inside : !inside
-      if (kept !== lastKept) {
-        ctx.fillStyle = kept ? KEEP : CUT
-        lastKept = kept
+  if (axis === 'y' && delta) {
+    const nx = grid.nx
+    for (let row = 0; row < rows; row++) {
+      const py = originY + row * scale
+      for (let col = 0; col < cols; col++) {
+        const { i, j, k } = cellAt(grid, axis, layer, col, row)
+        const inside = isInsideAt(grid, i, j, k)
+        const added = delta.added[col + nx * row] === 1
+        if (deltaOnly) {
+          if (added) ctx.fillStyle = ADDED
+          else if (inside) ctx.fillStyle = FAINT
+          else continue
+        } else {
+          ctx.fillStyle = inside ? (added ? ADDED : KEEP) : CUT
+        }
+        ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
       }
-      ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
+    }
+    if (deltaOnly || ghost) {
+      ctx.fillStyle = deltaOnly ? REMOVED_FILL : GHOST_FILL
+      for (let row = 0; row < rows; row++) {
+        const py = originY + row * scale
+        for (let col = 0; col < cols; col++) {
+          if (delta.removed[col + nx * row]) {
+            ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
+          }
+        }
+      }
+    }
+  } else {
+    let lastKept: boolean | null = null
+    for (let row = 0; row < rows; row++) {
+      const py = originY + row * scale
+      for (let col = 0; col < cols; col++) {
+        const { i, j, k } = cellAt(grid, axis, layer, col, row)
+        const inside = isInsideAt(grid, i, j, k)
+        const kept = cut === 'around' ? inside : !inside
+        if (kept !== lastKept) {
+          ctx.fillStyle = kept ? KEEP : CUT
+          lastKept = kept
+        }
+        ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
+      }
     }
   }
 
@@ -228,6 +270,10 @@ export default function PlanView({
   layer,
   onAxis,
   onLayer,
+  ghost,
+  deltaOnly,
+  onGhost,
+  onDeltaOnly,
   view,
   onView,
 }: Props) {
@@ -254,6 +300,11 @@ export default function PlanView({
 
   const layerCount = axis === 'x' ? grid.nx : axis === 'y' ? grid.ny : grid.nz
   const layerIdx = clamp(layer, 0, Math.max(0, layerCount - 1))
+  const delta = useMemo(
+    () => (axis === 'y' ? layerDelta(grid, layerIdx) : null),
+    [axis, grid, layerIdx],
+  )
+  const isY = axis === 'y'
 
   useEffect(() => {
     const el = wrapRef.current
@@ -292,8 +343,8 @@ export default function PlanView({
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size.w, size.h)
-    drawBase(ctx, grid, cut, axis, layerIdx, v, size)
-  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan])
+    drawBase(ctx, grid, cut, axis, layerIdx, v, size, delta, ghost, deltaOnly)
+  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan, delta, ghost, deltaOnly])
 
   useEffect(() => {
     const cvs = overRef.current
@@ -505,6 +556,21 @@ export default function PlanView({
             <span className="layer-detail">
               {axis.toUpperCase()} {sliceStart}–{sliceEnd} · {t(lang, 'block')}{' '}
               {Math.floor(sliceStart / 16)}
+              {isY && delta && (
+                <span
+                  className="delta-counts"
+                  title={`${t(lang, 'addedCells')} / ${t(lang, 'removedCells')}`}
+                >
+                  {' · '}
+                  <b className="delta-add">+{delta.addedCount}</b>
+                  {delta.removedCount > 0 && (
+                    <>
+                      {' / '}
+                      <b className="delta-rem">−{delta.removedCount}</b>
+                    </>
+                  )}
+                </span>
+              )}
             </span>
           </div>
           <div className="layer-control">
@@ -536,6 +602,26 @@ export default function PlanView({
               aria-label={t(lang, 'layer')}
             />
           </div>
+          {isY && (
+            <div className="layer-toggles">
+              <button
+                type="button"
+                className={`toggle-chip${ghost ? ' on' : ''}`}
+                onClick={() => onGhost(!ghost)}
+                aria-pressed={ghost}
+              >
+                {t(lang, 'ghostLayer')}
+              </button>
+              <button
+                type="button"
+                className={`toggle-chip${deltaOnly ? ' on' : ''}`}
+                onClick={() => onDeltaOnly(!deltaOnly)}
+                aria-pressed={deltaOnly}
+              >
+                {t(lang, 'deltaOnly')}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="zoom-tools">

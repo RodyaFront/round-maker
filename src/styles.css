@@ -1012,6 +1012,52 @@ input[type='range'] {
   min-width: 0;
 }
 
+.layer-toggles {
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.toggle-chip {
+  appearance: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: #0c1218;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+  color: var(--muted-2);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.toggle-chip:hover {
+  color: var(--text);
+  background: #131c24;
+}
+
+.toggle-chip.on {
+  color: #1a1408;
+  background: var(--accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.delta-counts {
+  white-space: nowrap;
+}
+
+.delta-add {
+  color: #e8c06a;
+  font-weight: 600;
+}
+
+.delta-rem {
+  color: #d98f76;
+  font-weight: 600;
+}
+
 .step-btn {
   flex: 0 0 auto;
   width: 26px;
