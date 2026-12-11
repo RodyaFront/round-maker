@@ -29,6 +29,7 @@ interface SceneRef {
   controls: OrbitControls
   group: THREE.Group
   lastFit: string
+  lastSy: number
   mode: Projection
   tween: {
     fromDir: THREE.Vector3
@@ -701,6 +702,7 @@ export default function Viewer3D({
       controls,
       group,
       lastFit: '',
+      lastSy: 0,
       mode: 'persp',
       tween: null,
       gizmo: null,
@@ -897,10 +899,18 @@ export default function Viewer3D({
     buildScene(s.group, grid, cut, maxJ)
 
     const sig = `${grid.sx}x${grid.sy}x${grid.sz}`
-    if (forceFit.current || s.lastFit !== sig) {
+    if (!s.lastFit || forceFit.current) {
       s.lastFit = sig
+      s.lastSy = grid.sy
       fitCamera(s, grid)
       forceFit.current = false
+    } else if (grid.sy !== s.lastSy) {
+      // Preserve the user's camera; only follow the model's vertical centre.
+      const delta = (grid.sy - s.lastSy) / 2
+      s.controls.target.y += delta
+      s.camera.position.y += delta
+      s.controls.update()
+      s.lastSy = grid.sy
     }
   }, [grid, cut, maxJ, fitTick])
 

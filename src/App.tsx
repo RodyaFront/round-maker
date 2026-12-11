@@ -58,16 +58,13 @@ function blurActiveInput() {
 }
 
 function paramsForKind(kind: ShapeKind, prev: Params): Params {
-  const d = prev.detail
-  switch (kind) {
-    case 'arc':
-      return { ...prev, kind, width: 112, height: 56, depth: 16, fill: 'solid', thickness: d, cut: 'around' }
-    case 'oval':
-      return { ...prev, kind, width: 112, height: 56, depth: 16, fill: 'solid', thickness: d, cut: 'around' }
-    case 'dome':
-      return { ...prev, kind, width: 112, depth: 112, height: 48, fill: 'shell', thickness: d, cut: 'around' }
-    case 'sphere':
-      return { ...prev, kind, width: 48, height: 48, depth: 48, fill: 'shell', thickness: d, cut: 'around' }
+  const fill: Params['fill'] = kind === 'arc' || kind === 'oval' ? 'solid' : 'shell'
+  return {
+    ...prev,
+    kind,
+    fill,
+    thickness: prev.detail,
+    cut: 'around',
   }
 }
 
@@ -274,11 +271,16 @@ export default function App() {
   }
 
   const onKind = (kind: ShapeKind) => {
+    if (kind === params.kind) return
     lastUndoPushRef.current = 0
     const next = paramsForKind(kind, params)
     setParams(next)
-    setHeightAuto(kind === 'arc')
-    setSphereUniform(kind !== 'sphere' ? true : next.width === next.height && next.height === next.depth)
+    setHeightAuto(kind === 'arc' && next.height === Math.round(next.width / 2))
+    setSphereUniform(
+      kind === 'sphere' &&
+        next.width === next.height &&
+        next.height === next.depth,
+    )
     setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
     setLayer3d(null)
     const a = defaultAxis(kind)
