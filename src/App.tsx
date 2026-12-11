@@ -182,8 +182,6 @@ export default function App() {
   const [sliceLayer, setSliceLayer] = useState(() =>
     defaultLayerFor(BOOT_AXIS, BOOT_GRID, BOOT_PARAMS.kind),
   )
-  const [ghost, setGhost] = useState(true)
-  const [layerOnly, setLayerOnly] = useState(false)
   const [projection, setProjection] = useState<Projection>('persp')
 
   const undoStackRef = useRef<PlanSnapshot[]>([])
@@ -383,8 +381,6 @@ export default function App() {
     setView('3d')
     setAxis('z')
     setProjection('persp')
-    setGhost(true)
-    setLayerOnly(false)
     const dims = computeDims(DEFAULTS)
     setLayerY(defaultYLayer(DEFAULTS.kind, dims))
     setSliceLayer(defaultLayerFor('z', dims, DEFAULTS.kind))
@@ -456,10 +452,6 @@ export default function App() {
                 lang={lang}
                 layerTop={effectiveLayerY}
                 onLayerTop={setLayerY}
-                ghost={ghost}
-                layerOnly={layerOnly}
-                onGhost={setGhost}
-                onLayerOnly={setLayerOnly}
                 projection={projection}
                 onProjection={setProjection}
                 view={view}
@@ -477,10 +469,6 @@ export default function App() {
                   if (axis === 'y') setLayerY(v)
                   else setSliceLayer(v)
                 }}
-                ghost={ghost}
-                layerOnly={layerOnly}
-                onGhost={setGhost}
-                onLayerOnly={setLayerOnly}
                 view={view}
                 onView={setView}
               />
@@ -496,7 +484,7 @@ export default function App() {
                   <i className="sw" style={{ background: '#bdb09a' }} />
                   {t(lang, 'keepLegend')}
                 </span>
-                <span className={layerOnly ? 'is-muted' : ''}>
+                <span>
                   <i className="sw" style={{ background: '#b44a31' }} />
                   {t(lang, 'redLegend')}
                 </span>
@@ -505,12 +493,14 @@ export default function App() {
                   {t(lang, 'blockGridLegend')}
                 </span>
                 <span className={axis === 'y' ? '' : 'is-muted'}>
-                  <i className="sw" style={{ background: '#ffd166' }} />
-                  {t(lang, 'addedCells')}
-                </span>
-                <span className={axis === 'y' && ghost ? '' : 'is-muted'}>
-                  <i className="sw" style={{ background: '#8fb6c8' }} />
-                  {t(lang, 'ghostLayer')}
+                  <i
+                    className="sw"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, #8fb6c8 0%, rgba(143,182,200,0.12) 100%)',
+                    }}
+                  />
+                  {t(lang, 'previousLayers')}
                 </span>
                 <span className="foot-sep">·</span>
                 <span className="foot-hint">{t(lang, 'planHint')}</span>

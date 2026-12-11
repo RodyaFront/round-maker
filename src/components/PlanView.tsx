@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CutMode, Grid, LayerDelta } from '../geometry'
-import { clamp, layerDelta } from '../geometry'
+import type { CutMode, Grid } from '../geometry'
+import { clamp, layerCellCount } from '../geometry'
 import type { Lang } from '../i18n'
 import { t } from '../i18n'
 import type { Axis, View } from '../types'
@@ -16,18 +16,13 @@ interface Props {
   layer: number
   onAxis: (a: Axis) => void
   onLayer: (n: number) => void
-  ghost: boolean
-  layerOnly: boolean
-  onGhost: (v: boolean) => void
-  onLayerOnly: (v: boolean) => void
+
   view: View
   onView: (v: View) => void
 }
 
 const KEEP = '#bdb09a'
 const CUT = '#b44a31'
-const ADDED = '#ffd166'
-const GHOST_FILL = 'rgba(143,182,200,0.46)'
 const ACCENT = '#e2c07a'
 
 interface ViewGeom {
@@ -112,38 +107,32 @@ function drawBase(
   layer: number,
   v: ViewGeom,
   size: Size,
-  delta: LayerDelta | null,
-  ghost: boolean,
-  layerOnly: boolean,
 ) {
   const { cols, rows, scale, originX, originY, cell } = v
 
   ctx.fillStyle = 'rgba(8,13,17,0.5)'
   ctx.fillRect(originX, originY, cols * scale, rows * scale)
 
-  if (axis === 'y' && delta) {
-    const nx = grid.nx
+  if (axis === 'y') {
     for (let row = 0; row < rows; row++) {
       const py = originY + row * scale
       for (let col = 0; col < cols; col++) {
         const { i, j, k } = cellAt(grid, axis, layer, col, row)
         const inside = isInsideAt(grid, i, j, k)
-        const added = delta.added[col + nx * row] === 1
-        if (layerOnly) {
-          if (!inside) continue
-          ctx.fillStyle = added ? ADDED : KEEP
-        } else {
-          ctx.fillStyle = inside ? (added ? ADDED : KEEP) : CUT
-        }
+        ctx.fillStyle = inside ? KEEP : CUT
         ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
       }
     }
-    if (ghost) {
-      ctx.fillStyle = GHOST_FILL
+    const prevAlpha = [0.18, 0.12, 0.07]
+    for (let d = 1; d <= 3; d++) {
+      const L = layer - d
+      if (L < 0) continue
+      ctx.fillStyle = `rgba(143,182,200,${prevAlpha[d - 1]})`
       for (let row = 0; row < rows; row++) {
         const py = originY + row * scale
         for (let col = 0; col < cols; col++) {
-          if (delta.removed[col + nx * row]) {
+          const { i, j, k } = cellAt(grid, axis, L, col, row)
+          if (isInsideAt(grid, i, j, k)) {
             ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
           }
         }
@@ -267,10 +256,7 @@ export default function PlanView({
   layer,
   onAxis,
   onLayer,
-  ghost,
-  layerOnly,
-  onGhost,
-  onLayerOnly,
+
   view,
   onView,
 }: Props) {
@@ -297,8 +283,8 @@ export default function PlanView({
 
   const layerCount = axis === 'x' ? grid.nx : axis === 'y' ? grid.ny : grid.nz
   const layerIdx = clamp(layer, 0, Math.max(0, layerCount - 1))
-  const delta = useMemo(
-    () => (axis === 'y' ? layerDelta(grid, layerIdx) : null),
+  const layerTotal = useMemo(
+    () => (axis === 'y' ? layerCellCount(grid, layerIdx) : 0),
     [axis, grid, layerIdx],
   )
   const isY = axis === 'y'
@@ -340,8 +326,8 @@ export default function PlanView({
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size.w, size.h)
-    drawBase(ctx, grid, cut, axis, layerIdx, v, size, delta, ghost, layerOnly)
-  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan, delta, ghost, layerOnly])
+    drawBase(ctx, grid, cut, axis, layerIdx, v, size)
+  }, [grid, cut, axis, layerIdx, size.w, size.h, zoom, pan])
 
   useEffect(() => {
     const cvs = overRef.current
@@ -553,21 +539,10 @@ export default function PlanView({
             <span className="layer-detail">
               {axis.toUpperCase()} {sliceStart}–{sliceEnd} · {t(lang, 'block')}{' '}
               {Math.floor(sliceStart / 16)}
-              {isY && delta && (
-                <span
-                  className="delta-counts"
-                  title={`${t(lang, 'addedCells')} / ${t(lang, 'removedCells')}`}
-                >
+              {isY && (
+                <span className="delta-counts">
                   {' · '}
-                  {t(lang, 'cellsShort')} {delta.total}
-                  {' · '}
-                  <b className="delta-add">+{delta.addedCount}</b>
-                  {delta.removedCount > 0 && (
-                    <>
-                      {' / '}
-                      <b className="delta-rem">−{delta.removedCount}</b>
-                    </>
-                  )}
+                  {t(lang, 'cellsShort')} {layerTotal}
                 </span>
               )}
             </span>
@@ -600,26 +575,6 @@ export default function PlanView({
               onChange={(e) => onLayer(Number(e.target.value))}
               aria-label={t(lang, 'layer')}
             />
-          </div>
-          <div className="layer-toggles">
-            <button
-              type="button"
-              className={`toggle-chip${ghost && isY ? ' on' : ''}`}
-              onClick={() => onGhost(!ghost)}
-              disabled={!isY}
-              aria-pressed={ghost}
-            >
-              {t(lang, 'ghostLayer')}
-            </button>
-            <button
-              type="button"
-              className={`toggle-chip${layerOnly && isY ? ' on' : ''}`}
-              onClick={() => onLayerOnly(!layerOnly)}
-              disabled={!isY}
-              aria-pressed={layerOnly}
-            >
-              {t(lang, 'layerOnly')}
-            </button>
           </div>
         </div>
 
