@@ -183,6 +183,7 @@ export default function App() {
     defaultLayerFor(BOOT_AXIS, BOOT_GRID, BOOT_PARAMS.kind),
   )
   const [projection, setProjection] = useState<Projection>('persp')
+  const [stepMode, setStepMode] = useState(false)
 
   const undoStackRef = useRef<PlanSnapshot[]>([])
   const redoStackRef = useRef<PlanSnapshot[]>([])
@@ -381,6 +382,7 @@ export default function App() {
     setView('3d')
     setAxis('z')
     setProjection('persp')
+    setStepMode(false)
     const dims = computeDims(DEFAULTS)
     setLayerY(defaultYLayer(DEFAULTS.kind, dims))
     setSliceLayer(defaultLayerFor('z', dims, DEFAULTS.kind))
@@ -452,6 +454,8 @@ export default function App() {
                 lang={lang}
                 layerTop={effectiveLayerY}
                 onLayerTop={setLayerY}
+                stepMode={stepMode}
+                onStepMode={setStepMode}
                 projection={projection}
                 onProjection={setProjection}
                 view={view}
@@ -491,16 +495,6 @@ export default function App() {
                 <span>
                   <i className="sw sw-line" />
                   {t(lang, 'blockGridLegend')}
-                </span>
-                <span className={axis === 'y' ? '' : 'is-muted'}>
-                  <i
-                    className="sw"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, #8fb6c8 0%, rgba(143,182,200,0.12) 100%)',
-                    }}
-                  />
-                  {t(lang, 'previousLayers')}
                 </span>
                 <span className="foot-sep">·</span>
                 <span className="foot-hint">{t(lang, 'planHint')}</span>

@@ -123,21 +123,6 @@ function drawBase(
         ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
       }
     }
-    const prevAlpha = [0.18, 0.12, 0.07]
-    for (let d = 1; d <= 3; d++) {
-      const L = layer - d
-      if (L < 0) continue
-      ctx.fillStyle = `rgba(143,182,200,${prevAlpha[d - 1]})`
-      for (let row = 0; row < rows; row++) {
-        const py = originY + row * scale
-        for (let col = 0; col < cols; col++) {
-          const { i, j, k } = cellAt(grid, axis, L, col, row)
-          if (isInsideAt(grid, i, j, k)) {
-            ctx.fillRect(originX + col * scale, py, scale + 0.6, scale + 0.6)
-          }
-        }
-      }
-    }
   } else {
     let lastKept: boolean | null = null
     for (let row = 0; row < rows; row++) {

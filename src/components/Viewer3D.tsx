@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { CutMode, Grid } from '../geometry'
-import { layerCellCount } from '../geometry'
+import { layerCellCount, visibleCells } from '../geometry'
 import type { Lang } from '../i18n'
 import { t } from '../i18n'
 import type { Projection, View } from '../types'
@@ -14,6 +14,8 @@ interface Props {
   lang: Lang
   layerTop: number
   onLayerTop: (v: number) => void
+  stepMode: boolean
+  onStepMode: (v: boolean) => void
 
   projection: Projection
   onProjection: (p: Projection) => void
@@ -477,32 +479,38 @@ function buildScene(
   grid: Grid,
   cut: CutMode,
   maxJ: number,
+  stepMode: boolean,
 ) {
   if (!grid.cells || !grid.surface) return
   if (grid.surfaceCount > 400_000) return
   const { n, nx, ny, sx, sy, sz } = grid
   const isCut = cut === 'shape'
   const currentCells: number[] = []
+  const bodyCells: number[] = []
   const prevCells: number[][] = [[], [], []]
-  const olderCells: number[] = []
-  for (let k = 0; k < grid.nz; k++) {
-    for (let i = 0; i < nx; i++) {
-      const cur = i + nx * (maxJ + ny * k)
-      if (grid.cells[cur] === 1) currentCells.push(cur)
-      for (let d = 1; d <= 3; d++) {
-        const L = maxJ - d
-        if (L < 0) continue
-        const idx = i + nx * (L + ny * k)
-        if (grid.cells[idx] === 1) prevCells[d - 1].push(idx)
+  if (stepMode) {
+    for (let k = 0; k < grid.nz; k++) {
+      for (let i = 0; i < nx; i++) {
+        const cur = i + nx * (maxJ + ny * k)
+        if (grid.cells[cur] === 1) currentCells.push(cur)
+        for (let d = 1; d <= 3; d++) {
+          const L = maxJ - d
+          if (L < 0) continue
+          const idx = i + nx * (L + ny * k)
+          if (grid.cells[idx] === 1) prevCells[d - 1].push(idx)
+        }
       }
-      for (let L = maxJ - 4; L >= 0; L--) {
-        const idx = i + nx * (L + ny * k)
-        if (grid.cells[idx] === 1) olderCells.push(idx)
-      }
+    }
+  } else {
+    const vis = visibleCells(grid, ny - 1)
+    for (const idx of vis) {
+      const j = Math.floor(idx / nx) % ny
+      if (j === maxJ) currentCells.push(idx)
+      else bodyCells.push(idx)
     }
   }
 
-  if (currentCells.length > 0) {
+  if (currentCells.length > 0 || bodyCells.length > 0) {
     const gap = Math.max(0.035, n * 0.032)
     const cube = Math.max(0.06, n - gap)
     const geo = new THREE.BoxGeometry(cube, cube, cube)
@@ -533,6 +541,13 @@ function buildScene(
       group.add(mesh)
     }
 
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isCut ? 0xbf5738 : 0xc8bca6,
+      roughness: isCut ? 0.58 : 0.88,
+      metalness: 0.04,
+      emissive: isCut ? 0x2a0a04 : 0x000000,
+      emissiveIntensity: isCut ? 0.5 : 0,
+    })
     const topMat = new THREE.MeshStandardMaterial({
       color: isCut ? 0xff9458 : 0xf0b03a,
       roughness: isCut ? 0.5 : 0.7,
@@ -549,16 +564,12 @@ function buildScene(
           depthWrite: false,
         }),
     )
-    const olderMat = new THREE.MeshBasicMaterial({
-      color: 0x8fb6c8,
-      transparent: true,
-      opacity: 0.06,
-      depthWrite: false,
-    })
 
-    addMesh(olderCells, olderMat, ghostGeo)
+    addMesh(bodyCells, bodyMat)
     addMesh(currentCells, topMat)
-    for (let d = 0; d < 3; d++) addMesh(prevCells[d], prevMats[d], ghostGeo)
+    if (stepMode) {
+      for (let d = 0; d < 3; d++) addMesh(prevCells[d], prevMats[d], ghostGeo)
+    }
   }
   // floor
   const floorGeo = new THREE.PlaneGeometry(sx, sz)
@@ -658,6 +669,8 @@ export default function Viewer3D({
   lang,
   layerTop,
   onLayerTop,
+  stepMode,
+  onStepMode,
   projection,
   onProjection,
   view,
@@ -916,7 +929,7 @@ export default function Viewer3D({
     const s = sceneRef.current
     if (!s) return
     disposeGroup(s.group)
-    buildScene(s.group, grid, cut, maxJ)
+    buildScene(s.group, grid, cut, maxJ, stepMode)
 
     const sig = `${grid.sx}x${grid.sy}x${grid.sz}`
     if (!s.lastFit || forceFit.current) {
@@ -932,7 +945,7 @@ export default function Viewer3D({
       s.controls.update()
       s.lastSy = grid.sy
     }
-  }, [grid, cut, maxJ, fitTick])
+  }, [grid, cut, maxJ, stepMode, fitTick])
 
   useEffect(() => {
     const s = sceneRef.current
@@ -991,6 +1004,13 @@ export default function Viewer3D({
 
       <div className="view3d-bar">
         <div className="foot-legend vd-legend">
+          <span className={stepMode ? 'is-muted' : ''}>
+            <i
+              className="sw"
+              style={{ background: cut === 'shape' ? '#bf5738' : '#c8bca6' }}
+            />
+            {t(lang, 'modelLegend')}
+          </span>
           <span>
             <i
               className="sw"
@@ -998,7 +1018,7 @@ export default function Viewer3D({
             />
             {t(lang, 'currentLayer')}
           </span>
-          <span>
+          <span className={stepMode ? '' : 'is-muted'}>
             <i
               className="sw"
               style={{
@@ -1056,6 +1076,16 @@ export default function Viewer3D({
               onChange={(e) => onLayerTop(Number(e.target.value))}
               aria-label={t(lang, 'layer')}
             />
+          </div>
+          <div className="layer-toggles">
+            <button
+              type="button"
+              className={`toggle-chip${stepMode ? ' on' : ''}`}
+              onClick={() => onStepMode(!stepMode)}
+              aria-pressed={stepMode}
+            >
+              {t(lang, 'stepMode')}
+            </button>
           </div>
         </div>
 
