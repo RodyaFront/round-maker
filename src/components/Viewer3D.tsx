@@ -502,7 +502,7 @@ function buildScene(
       }
     }
   } else {
-    const vis = visibleCells(grid, ny - 1)
+    const vis = visibleCells(grid, maxJ)
     for (const idx of vis) {
       const j = Math.floor(idx / nx) % ny
       if (j === maxJ) currentCells.push(idx)
@@ -1035,6 +1035,24 @@ export default function Viewer3D({
         </div>
 
         <div className="layer-block">
+          <div className="seg tiny layer-mode" role="group" aria-label={t(lang, 'layer')}>
+            <button
+              type="button"
+              className={!stepMode ? 'active' : ''}
+              onClick={() => onStepMode(false)}
+              aria-pressed={!stepMode}
+            >
+              {t(lang, 'upToLayer')}
+            </button>
+            <button
+              type="button"
+              className={stepMode ? 'active' : ''}
+              onClick={() => onStepMode(true)}
+              aria-pressed={stepMode}
+            >
+              {t(lang, 'stepMode')}
+            </button>
+          </div>
           <div className="layer-readout">
             <span className="layer-name">
               {t(lang, 'layer')} {maxJ + 1} / {grid.ny}
@@ -1076,16 +1094,6 @@ export default function Viewer3D({
               onChange={(e) => onLayerTop(Number(e.target.value))}
               aria-label={t(lang, 'layer')}
             />
-          </div>
-          <div className="layer-toggles">
-            <button
-              type="button"
-              className={`toggle-chip${stepMode ? ' on' : ''}`}
-              onClick={() => onStepMode(!stepMode)}
-              aria-pressed={stepMode}
-            >
-              {t(lang, 'stepMode')}
-            </button>
           </div>
         </div>
 
