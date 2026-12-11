@@ -1036,25 +1036,25 @@ export default function Viewer3D({
         </div>
 
         <div className="layer-block">
-          <div className="seg tiny layer-mode" role="group" aria-label={t(lang, 'layer')}>
-            <button
-              type="button"
-              className={!stepMode ? 'active' : ''}
-              onClick={() => onStepMode(false)}
-              aria-pressed={!stepMode}
-            >
-              {t(lang, 'upToLayer')}
-            </button>
-            <button
-              type="button"
-              className={stepMode ? 'active' : ''}
-              onClick={() => onStepMode(true)}
-              aria-pressed={stepMode}
-            >
-              {t(lang, 'stepMode')}
-            </button>
-          </div>
           <div className="layer-readout">
+            <div className="seg tiny layer-mode" role="group" aria-label={t(lang, 'layer')}>
+              <button
+                type="button"
+                className={!stepMode ? 'active' : ''}
+                onClick={() => onStepMode(false)}
+                aria-pressed={!stepMode}
+              >
+                {t(lang, 'upToLayer')}
+              </button>
+              <button
+                type="button"
+                className={stepMode ? 'active' : ''}
+                onClick={() => onStepMode(true)}
+                aria-pressed={stepMode}
+              >
+                {t(lang, 'stepMode')}
+              </button>
+            </div>
             <span className="layer-name">
               {t(lang, 'layer')} {maxJ + 1} / {grid.ny}
             </span>
