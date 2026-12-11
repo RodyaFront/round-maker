@@ -602,26 +602,26 @@ export default function PlanView({
               aria-label={t(lang, 'layer')}
             />
           </div>
-          {isY && (
-            <div className="layer-toggles">
-              <button
-                type="button"
-                className={`toggle-chip${ghost ? ' on' : ''}`}
-                onClick={() => onGhost(!ghost)}
-                aria-pressed={ghost}
-              >
-                {t(lang, 'ghostLayer')}
-              </button>
-              <button
-                type="button"
-                className={`toggle-chip${deltaOnly ? ' on' : ''}`}
-                onClick={() => onDeltaOnly(!deltaOnly)}
-                aria-pressed={deltaOnly}
-              >
-                {t(lang, 'deltaOnly')}
-              </button>
-            </div>
-          )}
+          <div className="layer-toggles">
+            <button
+              type="button"
+              className={`toggle-chip${ghost && isY ? ' on' : ''}`}
+              onClick={() => onGhost(!ghost)}
+              disabled={!isY}
+              aria-pressed={ghost}
+            >
+              {t(lang, 'ghostLayer')}
+            </button>
+            <button
+              type="button"
+              className={`toggle-chip${deltaOnly && isY ? ' on' : ''}`}
+              onClick={() => onDeltaOnly(!deltaOnly)}
+              disabled={!isY}
+              aria-pressed={deltaOnly}
+            >
+              {t(lang, 'deltaOnly')}
+            </button>
+          </div>
         </div>
 
         <div className="zoom-tools">

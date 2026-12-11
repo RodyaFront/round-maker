@@ -504,20 +504,18 @@ export default function App() {
                   <i className="sw sw-line" />
                   {t(lang, 'blockGridLegend')}
                 </span>
-                {axis === 'y' && (
-                  <>
-                    <span>
-                      <i className="sw" style={{ background: '#ffd166' }} />
-                      {t(lang, 'addedCells')}
-                    </span>
-                    {ghost && (
-                      <span>
-                        <i className="sw" style={{ background: '#8fb6c8' }} />
-                        {t(lang, 'ghostLayer')}
-                      </span>
-                    )}
-                  </>
-                )}
+                <span className={axis === 'y' ? '' : 'is-muted'}>
+                  <i className="sw" style={{ background: '#ffd166' }} />
+                  {t(lang, 'addedCells')}
+                </span>
+                <span className={axis === 'y' && ghost && !deltaOnly ? '' : 'is-muted'}>
+                  <i className="sw" style={{ background: '#8fb6c8' }} />
+                  {t(lang, 'ghostLayer')}
+                </span>
+                <span className={axis === 'y' && deltaOnly ? '' : 'is-muted'}>
+                  <i className="sw" style={{ background: '#e08a72' }} />
+                  {t(lang, 'removedCells')}
+                </span>
                 <span className="foot-sep">·</span>
                 <span className="foot-hint">{t(lang, 'planHint')}</span>
               </div>

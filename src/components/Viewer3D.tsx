@@ -728,6 +728,7 @@ export default function Viewer3D({
 
   const maxJ = Math.max(0, Math.min(grid.ny - 1, Math.floor(layerTop)))
   const delta = useMemo(() => layerDelta(grid, maxJ), [grid, maxJ])
+  const cutActive = maxJ < grid.ny - 1
 
   useEffect(() => {
     const host = hostRef.current
@@ -1051,33 +1052,28 @@ export default function Viewer3D({
             />
             {t(lang, cut === 'shape' ? 'redLegend' : 'keepLegend')}
           </span>
-          {maxJ < grid.ny - 1 && !deltaOnly && (
-            <span>
-              <i
-                className="sw"
-                style={{ background: cut === 'shape' ? '#ff9458' : '#f0b03a' }}
-              />
-              {t(lang, 'currentLayer')}
-            </span>
-          )}
-          {maxJ < grid.ny - 1 && delta.addedCount > 0 && (
-            <span>
-              <i
-                className="sw"
-                style={{ background: cut === 'shape' ? '#ffc08a' : '#ffd166' }}
-              />
-              {t(lang, 'addedCells')}
-            </span>
-          )}
-          {maxJ < grid.ny - 1 && delta.removedCount > 0 && (deltaOnly || ghost) && (
-            <span>
-              <i
-                className="sw"
-                style={{ background: deltaOnly ? '#e08a72' : '#8fb6c8' }}
-              />
-              {t(lang, deltaOnly ? 'removedCells' : 'ghostLayer')}
-            </span>
-          )}
+          <span className={cutActive && !deltaOnly ? '' : 'is-muted'}>
+            <i
+              className="sw"
+              style={{ background: cut === 'shape' ? '#ff9458' : '#f0b03a' }}
+            />
+            {t(lang, 'currentLayer')}
+          </span>
+          <span className={cutActive ? '' : 'is-muted'}>
+            <i
+              className="sw"
+              style={{ background: cut === 'shape' ? '#ffc08a' : '#ffd166' }}
+            />
+            {t(lang, 'addedCells')}
+          </span>
+          <span className={cutActive && ghost && !deltaOnly && maxJ > 0 ? '' : 'is-muted'}>
+            <i className="sw" style={{ background: '#8fb6c8' }} />
+            {t(lang, 'ghostLayer')}
+          </span>
+          <span className={cutActive && deltaOnly ? '' : 'is-muted'}>
+            <i className="sw" style={{ background: '#e08a72' }} />
+            {t(lang, 'removedCells')}
+          </span>
           <span>
             <i className="sw sw-line" />
             {t(lang, 'blockGridLegend')}

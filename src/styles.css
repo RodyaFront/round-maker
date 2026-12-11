@@ -711,6 +711,10 @@ input[type='range'] {
   white-space: nowrap;
 }
 
+.foot-legend > .is-muted {
+  opacity: 0.32;
+}
+
 .foot-legend .sw {
   width: 10px;
   height: 10px;
@@ -784,7 +788,8 @@ input[type='range'] {
 }
 
 .view3d-bar .vd-legend {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .view3d-bar .proj-toggle {
@@ -1035,6 +1040,16 @@ input[type='range'] {
 .toggle-chip:hover {
   color: var(--text);
   background: #131c24;
+}
+
+.toggle-chip:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.toggle-chip:disabled:hover {
+  color: var(--muted-2);
+  background: #0c1218;
 }
 
 .toggle-chip.on {
