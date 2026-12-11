@@ -210,6 +210,7 @@ const SIDE_LABELS: Record<Lang, Record<Side, string>> = {
 }
 
 const FACE_CSS = '#c7d4dd'
+const FACE_BORDER = 'rgba(199, 212, 221, 0.26)'
 
 function makeFaceTexture(label: string, css: string): THREE.CanvasTexture {
   const size = 128
@@ -219,9 +220,9 @@ function makeFaceTexture(label: string, css: string): THREE.CanvasTexture {
   if (ctx) {
     ctx.fillStyle = '#16212a'
     ctx.fillRect(0, 0, size, size)
-    ctx.strokeStyle = css
-    ctx.lineWidth = 5
-    ctx.strokeRect(5, 5, size - 10, size - 10)
+    ctx.strokeStyle = FACE_BORDER
+    ctx.lineWidth = 1.4
+    ctx.strokeRect(6.5, 6.5, size - 13, size - 13)
     ctx.fillStyle = css
     const family = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
     let fontSize = 42
@@ -315,7 +316,7 @@ function buildGizmo(host: HTMLElement, lang: Lang): Gizmo | null {
 
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(half * 2, half * 2, half * 2)),
-    new THREE.LineBasicMaterial({ color: 0x8fa7b4, transparent: true, opacity: 0.5 }),
+    new THREE.LineBasicMaterial({ color: 0x6c8492, transparent: true, opacity: 0.28 }),
   )
   scene.add(edges)
 
