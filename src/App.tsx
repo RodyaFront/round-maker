@@ -95,6 +95,14 @@ function defaultYLayer(d: { ny: number }): number {
   return Math.max(0, d.ny - 1)
 }
 
+/** Keep the same relative height when the model height changes. */
+function remapLayer(layer: number, fromNy: number, toNy: number): number {
+  if (fromNy === toNy) return layer
+  if (toNy <= 1) return 0
+  if (fromNy <= 1) return toNy - 1
+  return Math.round((layer / (fromNy - 1)) * (toNy - 1))
+}
+
 function detectLang(): Lang {
   try {
     const saved = localStorage.getItem('rm.lang')
@@ -324,8 +332,13 @@ export default function App() {
         next.height === next.depth,
     )
     setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
-    // Keep the layer the user was on: a shape switch must not jump the cut.
+    // Keep the working height: the new shape may have a different layer count.
     const dims = computeDims(next)
+    if (dims.ny !== grid.ny) {
+      setLayerY((prev) =>
+        remapLayer(Math.min(Math.max(0, prev), grid.ny - 1), grid.ny, dims.ny),
+      )
+    }
     const a = defaultAxis(kind)
     setAxis(a)
     if (a !== 'y') setSliceLayer(defaultLayerFor(a, dims))
