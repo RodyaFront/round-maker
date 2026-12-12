@@ -503,10 +503,13 @@ function buildScene(
       }
     }
   } else {
+    // The top layer is only a cut face while layers remain above it. On the
+    // full model there is nothing to cut, so the top layer stays body-coloured.
+    const highlightCurrent = maxJ < ny - 1
     const vis = visibleCells(grid, maxJ)
     for (const idx of vis) {
       const j = Math.floor(idx / nx) % ny
-      if (j === maxJ) currentCells.push(idx)
+      if (highlightCurrent && j === maxJ) currentCells.push(idx)
       else bodyCells.push(idx)
     }
   }
@@ -515,7 +518,6 @@ function buildScene(
     const gap = Math.max(0.035, n * 0.032)
     const cube = Math.max(0.06, n - gap)
     const geo = new THREE.BoxGeometry(cube, cube, cube)
-    const ghostGeo = new THREE.BoxGeometry(cube + 0.05, cube + 0.05, cube + 0.05)
     const m = new THREE.Matrix4()
 
     const addMesh = (
@@ -542,33 +544,41 @@ function buildScene(
       group.add(mesh)
     }
 
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: isCut ? 0xbf5738 : 0xc8bca6,
-      roughness: isCut ? 0.58 : 0.88,
-      metalness: 0.04,
-      emissive: isCut ? 0x2a0a04 : 0x000000,
-      emissiveIntensity: isCut ? 0.5 : 0,
-    })
-    const topMat = new THREE.MeshStandardMaterial({
-      color: isCut ? 0xff9458 : 0xf0b03a,
-      roughness: isCut ? 0.5 : 0.7,
-      metalness: 0.04,
-      emissive: isCut ? 0x401607 : 0x3d2a08,
-      emissiveIntensity: isCut ? 0.55 : 0.7,
-    })
-    const prevMats = [0.55, 0.3, 0.14].map(
-      (opacity) =>
-        new THREE.MeshBasicMaterial({
-          color: 0x8fb6c8,
-          transparent: true,
-          opacity,
-          depthWrite: false,
+    if (bodyCells.length) {
+      addMesh(
+        bodyCells,
+        new THREE.MeshStandardMaterial({
+          color: isCut ? 0xbf5738 : 0xc8bca6,
+          roughness: isCut ? 0.58 : 0.88,
+          metalness: 0.04,
+          emissive: isCut ? 0x2a0a04 : 0x000000,
+          emissiveIntensity: isCut ? 0.5 : 0,
         }),
-    )
-
-    addMesh(bodyCells, bodyMat)
-    addMesh(currentCells, topMat)
+      )
+    }
+    if (currentCells.length) {
+      addMesh(
+        currentCells,
+        new THREE.MeshStandardMaterial({
+          color: isCut ? 0xff9458 : 0xf0b03a,
+          roughness: isCut ? 0.5 : 0.7,
+          metalness: 0.04,
+          emissive: isCut ? 0x401607 : 0x3d2a08,
+          emissiveIntensity: isCut ? 0.55 : 0.7,
+        }),
+      )
+    }
     if (stepMode) {
+      const ghostGeo = new THREE.BoxGeometry(cube + 0.05, cube + 0.05, cube + 0.05)
+      const prevMats = [0.55, 0.3, 0.14].map(
+        (opacity) =>
+          new THREE.MeshBasicMaterial({
+            color: 0x8fb6c8,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+          }),
+      )
       for (let d = 0; d < 3; d++) addMesh(prevCells[d], prevMats[d], ghostGeo)
     }
   }
@@ -1012,7 +1022,7 @@ export default function Viewer3D({
             />
             {t(lang, 'modelLegend')}
           </span>
-          <span>
+          <span className={!stepMode && maxJ >= grid.ny - 1 ? 'is-muted' : ''}>
             <i
               className="sw"
               style={{ background: cut === 'shape' ? '#ff9458' : '#f0b03a' }}

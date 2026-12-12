@@ -70,16 +70,12 @@ function paramsForKind(kind: ShapeKind, prev: Params): Params {
 
 function defaultLayerFor(
   axis: Axis,
-  d: { nx: number; ny: number; nz: number },
-  kind: ShapeKind,
+  d: { nx: number; nz: number },
 ): number {
-  if (axis === 'y') return kind === 'sphere' ? Math.floor(d.ny / 2) : 0
   return Math.floor((axis === 'x' ? d.nx : d.nz) / 2)
 }
 
-function defaultYLayer(kind: ShapeKind, d: { ny: number }): number {
-  if (kind === 'dome') return 0
-  if (kind === 'sphere') return Math.floor(d.ny / 2)
+function defaultYLayer(d: { ny: number }): number {
   return Math.max(0, d.ny - 1)
 }
 
@@ -134,7 +130,7 @@ function readHash(): {
   const unit: Unit = unitQ === 'voxels' || unitQ === 'blocks' ? unitQ : params.kind === 'sphere' ? 'voxels' : 'blocks'
 
   const dims = computeDims(params)
-  let layerY = defaultYLayer(params.kind, dims)
+  let layerY = defaultYLayer(dims)
   const lyRaw = q.get('ly')
   if (lyRaw) {
     const n = Number(lyRaw)
@@ -150,7 +146,7 @@ const BOOT = readHash()
 const BOOT_PARAMS = BOOT?.params ?? DEFAULTS
 const BOOT_GRID = computeDims(BOOT_PARAMS)
 const BOOT_AXIS = defaultAxis(BOOT_PARAMS.kind)
-const BOOT_LAYER_Y = BOOT?.layerY ?? defaultYLayer(BOOT_PARAMS.kind, BOOT_GRID)
+const BOOT_LAYER_Y = BOOT?.layerY ?? defaultYLayer(BOOT_GRID)
 
 function Logo() {
   return (
@@ -180,7 +176,7 @@ export default function App() {
   const [axis, setAxis] = useState<Axis>(BOOT_AXIS)
   const [layerY, setLayerY] = useState<number>(BOOT_LAYER_Y)
   const [sliceLayer, setSliceLayer] = useState(() =>
-    defaultLayerFor(BOOT_AXIS, BOOT_GRID, BOOT_PARAMS.kind),
+    defaultLayerFor(BOOT_AXIS, BOOT_GRID),
   )
   const [projection, setProjection] = useState<Projection>('persp')
   const [stepMode, setStepMode] = useState(false)
@@ -312,11 +308,11 @@ export default function App() {
         next.height === next.depth,
     )
     setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
+    // Keep the layer the user was on: a shape switch must not jump the cut.
     const dims = computeDims(next)
-    setLayerY(defaultYLayer(kind, dims))
     const a = defaultAxis(kind)
     setAxis(a)
-    if (a !== 'y') setSliceLayer(defaultLayerFor(a, dims, kind))
+    if (a !== 'y') setSliceLayer(defaultLayerFor(a, dims))
   }
 
   const onDim = (key: 'width' | 'height' | 'depth' | 'sphere', voxels: number) => {
@@ -370,7 +366,7 @@ export default function App() {
 
   const onAxis = (a: Axis) => {
     setAxis(a)
-    if (a !== 'y') setSliceLayer(defaultLayerFor(a, grid, params.kind))
+    if (a !== 'y') setSliceLayer(defaultLayerFor(a, grid))
   }
 
   const onReset = () => {
@@ -384,8 +380,8 @@ export default function App() {
     setProjection('persp')
     setStepMode(false)
     const dims = computeDims(DEFAULTS)
-    setLayerY(defaultYLayer(DEFAULTS.kind, dims))
-    setSliceLayer(defaultLayerFor('z', dims, DEFAULTS.kind))
+    setLayerY(defaultYLayer(dims))
+    setSliceLayer(defaultLayerFor('z', dims))
   }
 
   return (
