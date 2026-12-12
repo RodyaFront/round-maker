@@ -15,16 +15,34 @@ import type { Lang } from './i18n'
 import { LANGS, t } from './i18n'
 import type { Axis, Projection, Unit, View } from './types'
 
-const DEFAULTS: Params = {
-  kind: 'arc',
-  width: 112,
-  height: 56,
-  depth: 16,
-  detail: 1,
-  fill: 'solid',
-  thickness: 1,
-  cut: 'around',
+const SHAPE_DEFAULTS: Record<
+  ShapeKind,
+  Pick<Params, 'width' | 'height' | 'depth'>
+> = {
+  arc: { width: 112, height: 56, depth: 1 },
+  oval: { width: 112, height: 56, depth: 1 },
+  dome: { width: 128, height: 64, depth: 128 },
+  sphere: { width: 128, height: 128, depth: 128 },
 }
+
+const DEFAULT_DETAIL = 1
+
+function defaultParamsFor(kind: ShapeKind): Params {
+  const d = SHAPE_DEFAULTS[kind]
+  const is2d = kind === 'arc' || kind === 'oval'
+  return {
+    kind,
+    width: d.width,
+    height: d.height,
+    depth: d.depth,
+    detail: DEFAULT_DETAIL,
+    fill: is2d ? 'solid' : 'shell',
+    thickness: DEFAULT_DETAIL,
+    cut: 'around',
+  }
+}
+
+const DEFAULTS: Params = defaultParamsFor('arc')
 
 interface PlanSnapshot {
   params: Params
@@ -58,13 +76,11 @@ function blurActiveInput() {
 }
 
 function paramsForKind(kind: ShapeKind, prev: Params): Params {
-  const fill: Params['fill'] = kind === 'arc' || kind === 'oval' ? 'solid' : 'shell'
+  // Each shape has its own default size; the detail level stays as chosen.
   return {
-    ...prev,
-    kind,
-    fill,
+    ...defaultParamsFor(kind),
+    detail: prev.detail,
     thickness: prev.detail,
-    cut: 'around',
   }
 }
 
@@ -101,10 +117,10 @@ function readHash(): {
 } | null {
   if (typeof location === 'undefined' || !location.hash) return null
   const q = new URLSearchParams(location.hash.slice(1))
-  const params: Params = { ...DEFAULTS }
   const kinds: ShapeKind[] = ['arc', 'oval', 'dome', 'sphere']
   const k = q.get('k')
-  if (k && kinds.includes(k as ShapeKind)) params.kind = k as ShapeKind
+  const kind: ShapeKind = k && kinds.includes(k as ShapeKind) ? (k as ShapeKind) : DEFAULTS.kind
+  const params: Params = defaultParamsFor(kind)
 
   const num = (key: string, fallback: number, min: number, max: number) => {
     const raw = q.get(key)
