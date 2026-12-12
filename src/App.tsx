@@ -15,6 +15,9 @@ import type { Lang } from './i18n'
 import { LANGS, t } from './i18n'
 import type { Axis, Projection, Unit, View } from './types'
 
+const IS_APPLE =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
+
 const SHAPE_DEFAULTS: Record<
   ShapeKind,
   Pick<Params, 'width' | 'height' | 'depth'>
@@ -301,10 +304,15 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
-      const key = e.key.toLowerCase()
-      const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)
-      const isUndo = key === 'z' && !e.shiftKey
+      if (e.isComposing || e.altKey) return
+      // Meta on Apple, Ctrl elsewhere, so we do not steal OS shortcuts on Windows.
+      if (!(IS_APPLE ? e.metaKey : e.ctrlKey)) return
+      // Match the physical key as well as the character: on a Cyrillic layout
+      // Ctrl+Z reports e.key === 'я', and the shortcut must still work.
+      const zKey = e.code === 'KeyZ' || e.key.toLowerCase() === 'z'
+      const yKey = e.code === 'KeyY' || e.key.toLowerCase() === 'y'
+      const isUndo = zKey && !e.shiftKey
+      const isRedo = (zKey && e.shiftKey) || (yKey && !e.shiftKey)
       if (!isUndo && !isRedo) return
       const stack = isRedo ? redoStackRef.current : undoStackRef.current
       if (stack.length === 0) return
