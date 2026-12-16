@@ -102,6 +102,12 @@ function defaultYLayer(d: { ny: number }): number {
   return Math.max(0, d.ny - 1)
 }
 
+/** Relative height of a layer, 0 is the bottom and 1 is the top layer. */
+function layerRatio(layer: number, ny: number): number {
+  if (ny <= 1) return 1
+  return Math.max(0, Math.min(1, layer / (ny - 1)))
+}
+
 function detectLang(): Lang {
   try {
     const saved = localStorage.getItem('rm.lang')
@@ -231,9 +237,26 @@ export default function App() {
 
   currentSnapRef.current = { params, heightAuto, sphereUniform }
 
+  // Keep the relative cut height while the layer count changes, so editing
+  // the height through tiny intermediate values does not lose the full model.
+  const layerRatioRef = useRef(layerRatio(BOOT_LAYER_Y, BOOT_GRID.ny))
+  const prevNyRef = useRef(grid.ny)
   useEffect(() => {
-    if (layerY > grid.ny - 1) setLayerY(Math.max(0, grid.ny - 1))
-  }, [grid.ny, layerY])
+    if (grid.ny === prevNyRef.current) return
+    prevNyRef.current = grid.ny
+    setLayerY(
+      grid.ny <= 1
+        ? 0
+        : Math.round(layerRatioRef.current * (grid.ny - 1)),
+    )
+  }, [grid.ny])
+
+  const onLayerTop = (v: number) => {
+    const ny = Math.max(1, grid.ny)
+    const next = Math.max(0, Math.min(ny - 1, Math.round(v)))
+    layerRatioRef.current = layerRatio(next, ny)
+    setLayerY(next)
+  }
 
   useEffect(() => {
     try {
@@ -299,7 +322,10 @@ export default function App() {
     if (entry.params.kind !== currentSnapRef.current.params.kind) {
       const saved = shapeStatesRef.current[entry.params.kind]
       if (saved) {
-        setLayerY(Math.max(0, Math.min(saved.layerY, computeDims(entry.params).ny - 1)))
+        const ny = computeDims(entry.params).ny
+        const restored = Math.max(0, Math.min(saved.layerY, ny - 1))
+        layerRatioRef.current = layerRatio(restored, ny)
+        setLayerY(restored)
       }
     }
     blurActiveInput()
@@ -319,7 +345,10 @@ export default function App() {
     if (entry.params.kind !== currentSnapRef.current.params.kind) {
       const saved = shapeStatesRef.current[entry.params.kind]
       if (saved) {
-        setLayerY(Math.max(0, Math.min(saved.layerY, computeDims(entry.params).ny - 1)))
+        const ny = computeDims(entry.params).ny
+        const restored = Math.max(0, Math.min(saved.layerY, ny - 1))
+        layerRatioRef.current = layerRatio(restored, ny)
+        setLayerY(restored)
       }
     }
     blurActiveInput()
@@ -380,6 +409,7 @@ export default function App() {
     setHeightAuto(nextHeightAuto)
     setSphereUniform(nextSphereUniform)
     setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
+    layerRatioRef.current = layerRatio(nextLayerY, dims.ny)
     setLayerY(nextLayerY)
     shapeStatesRef.current[kind] = {
       params: next,
@@ -458,6 +488,7 @@ export default function App() {
     setProjection('persp')
     setStepMode(false)
     const dims = computeDims(DEFAULTS)
+    layerRatioRef.current = 1
     setLayerY(defaultYLayer(dims))
     setSliceLayer(defaultLayerFor('z', dims))
   }
@@ -527,7 +558,7 @@ export default function App() {
                 cut={params.cut}
                 lang={lang}
                 layerTop={effectiveLayerY}
-                onLayerTop={setLayerY}
+                onLayerTop={onLayerTop}
                 stepMode={stepMode}
                 onStepMode={setStepMode}
                 projection={projection}
@@ -544,7 +575,7 @@ export default function App() {
                 layer={axis === 'y' ? effectiveLayerY : sliceLayer}
                 onAxis={onAxis}
                 onLayer={(v) => {
-                  if (axis === 'y') setLayerY(v)
+                  if (axis === 'y') onLayerTop(v)
                   else setSliceLayer(v)
                 }}
                 view={view}
