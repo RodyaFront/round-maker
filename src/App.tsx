@@ -53,6 +53,10 @@ interface PlanSnapshot {
   sphereUniform: boolean
 }
 
+interface ShapeState extends PlanSnapshot {
+  layerY: number
+}
+
 function sameParams(a: Params, b: Params): boolean {
   return (
     a.kind === b.kind &&
@@ -96,14 +100,6 @@ function defaultLayerFor(
 
 function defaultYLayer(d: { ny: number }): number {
   return Math.max(0, d.ny - 1)
-}
-
-/** Keep the same relative height when the model height changes. */
-function remapLayer(layer: number, fromNy: number, toNy: number): number {
-  if (fromNy === toNy) return layer
-  if (toNy <= 1) return 0
-  if (fromNy <= 1) return toNy - 1
-  return Math.round((layer / (fromNy - 1)) * (toNy - 1))
 }
 
 function detectLang(): Lang {
@@ -215,10 +211,25 @@ export default function App() {
   const skipHistoryRef = useRef(false)
   const lastUndoPushRef = useRef(0)
 
-  currentSnapRef.current = { params, heightAuto, sphereUniform }
-
   const grid = useMemo(() => buildGrid(params), [params])
   const effectiveLayerY = Math.min(Math.max(0, layerY), Math.max(0, grid.ny - 1))
+
+  // Every shape keeps its own parameters and layer, so switching away and
+  // back restores what the user had set up for that shape.
+  const shapeStatesRef = useRef<Partial<Record<ShapeKind, ShapeState>>>({
+    [params.kind]: { params, heightAuto, sphereUniform, layerY: effectiveLayerY },
+  })
+
+  useEffect(() => {
+    shapeStatesRef.current[params.kind] = {
+      params,
+      heightAuto,
+      sphereUniform,
+      layerY: effectiveLayerY,
+    }
+  }, [params, heightAuto, sphereUniform, effectiveLayerY])
+
+  currentSnapRef.current = { params, heightAuto, sphereUniform }
 
   useEffect(() => {
     if (layerY > grid.ny - 1) setLayerY(Math.max(0, grid.ny - 1))
@@ -285,6 +296,12 @@ export default function App() {
     setParams(entry.params)
     setHeightAuto(entry.heightAuto)
     setSphereUniform(entry.sphereUniform)
+    if (entry.params.kind !== currentSnapRef.current.params.kind) {
+      const saved = shapeStatesRef.current[entry.params.kind]
+      if (saved) {
+        setLayerY(Math.max(0, Math.min(saved.layerY, computeDims(entry.params).ny - 1)))
+      }
+    }
     blurActiveInput()
   }, [])
 
@@ -299,6 +316,12 @@ export default function App() {
     setParams(entry.params)
     setHeightAuto(entry.heightAuto)
     setSphereUniform(entry.sphereUniform)
+    if (entry.params.kind !== currentSnapRef.current.params.kind) {
+      const saved = shapeStatesRef.current[entry.params.kind]
+      if (saved) {
+        setLayerY(Math.max(0, Math.min(saved.layerY, computeDims(entry.params).ny - 1)))
+      }
+    }
     blurActiveInput()
   }, [])
 
@@ -331,21 +354,38 @@ export default function App() {
   const onKind = (kind: ShapeKind) => {
     if (kind === params.kind) return
     lastUndoPushRef.current = 0
-    const next = paramsForKind(kind, params)
-    setParams(next)
-    setHeightAuto(kind === 'arc' && next.height === Math.round(next.width / 2))
-    setSphereUniform(
-      kind === 'sphere' &&
+    shapeStatesRef.current[params.kind] = {
+      params,
+      heightAuto,
+      sphereUniform,
+      layerY: effectiveLayerY,
+    }
+    const saved = shapeStatesRef.current[kind]
+    const next = saved ? { ...saved.params, kind } : paramsForKind(kind, params)
+    const nextHeightAuto = saved
+      ? saved.heightAuto
+      : kind === 'arc' && next.height === Math.round(next.width / 2)
+    const nextSphereUniform = saved
+      ? saved.sphereUniform
+      : kind === 'sphere' &&
         next.width === next.height &&
-        next.height === next.depth,
-    )
-    setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
-    // Keep the working height: the new shape may have a different layer count.
+        next.height === next.depth
     const dims = computeDims(next)
-    if (dims.ny !== grid.ny) {
-      setLayerY((prev) =>
-        remapLayer(Math.min(Math.max(0, prev), grid.ny - 1), grid.ny, dims.ny),
-      )
+    // A shape seen for the first time opens on its last layer, so the whole
+    // form is visible; a saved shape returns to the layer it was left on.
+    const nextLayerY = saved
+      ? Math.max(0, Math.min(saved.layerY, dims.ny - 1))
+      : defaultYLayer(dims)
+    setParams(next)
+    setHeightAuto(nextHeightAuto)
+    setSphereUniform(nextSphereUniform)
+    setUnit(kind === 'sphere' ? 'voxels' : 'blocks')
+    setLayerY(nextLayerY)
+    shapeStatesRef.current[kind] = {
+      params: next,
+      heightAuto: nextHeightAuto,
+      sphereUniform: nextSphereUniform,
+      layerY: nextLayerY,
     }
     const a = defaultAxis(kind)
     setAxis(a)
@@ -408,6 +448,7 @@ export default function App() {
 
   const onReset = () => {
     lastUndoPushRef.current = 0
+    shapeStatesRef.current = {}
     setParams(DEFAULTS)
     setHeightAuto(true)
     setSphereUniform(true)
