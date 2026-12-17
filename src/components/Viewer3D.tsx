@@ -674,6 +674,37 @@ function buildScene(
   group.add(new THREE.LineSegments(boxGeo, boxMat))
 }
 
+function UpToLayerIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="3" y="10.2" width="10" height="2.8" rx="0.9" fill="currentColor" opacity="0.95" />
+      <rect x="3" y="6.4" width="10" height="2.8" rx="0.9" fill="currentColor" opacity="0.55" />
+      <rect
+        x="3"
+        y="2.6"
+        width="10"
+        height="2.8"
+        rx="0.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeDasharray="1.8 1.4"
+        opacity="0.8"
+      />
+    </svg>
+  )
+}
+
+function StepByStepIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2.4" y="10.2" width="11.2" height="2.8" rx="0.9" fill="currentColor" />
+      <rect x="4" y="6.4" width="9.6" height="2.8" rx="0.9" fill="currentColor" opacity="0.6" />
+      <rect x="6" y="2.6" width="7.6" height="2.8" rx="0.9" fill="currentColor" opacity="0.3" />
+    </svg>
+  )
+}
+
 export default function Viewer3D({
   grid,
   cut,
@@ -1054,6 +1085,7 @@ export default function Viewer3D({
                 onClick={() => onStepMode(false)}
                 aria-pressed={!stepMode}
               >
+                <UpToLayerIcon />
                 {t(lang, 'upToLayer')}
               </button>
               <button
@@ -1062,6 +1094,7 @@ export default function Viewer3D({
                 onClick={() => onStepMode(true)}
                 aria-pressed={stepMode}
               >
+                <StepByStepIcon />
                 {t(lang, 'stepMode')}
               </button>
             </div>

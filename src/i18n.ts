@@ -1,7 +1,7 @@
 export type Lang = 'ru' | 'uk' | 'en'
 
 const ru = {
-  title: 'Round Maker',
+  title: "Teotale's Round Maker",
   tagline: 'Схемы кругов, арок и куполов для зубила Vintage Story',
   shape: 'Форма',
   arc: 'Дуга',
@@ -85,7 +85,7 @@ const ru = {
 export type Key = keyof typeof ru
 
 const uk: Record<Key, string> = {
-  title: 'Round Maker',
+  title: "Teotale's Round Maker",
   tagline: 'Схеми кіл, арок і куполів для зубила Vintage Story',
   shape: 'Форма',
   arc: 'Дуга',
@@ -167,7 +167,7 @@ const uk: Record<Key, string> = {
 }
 
 const en: Record<Key, string> = {
-  title: 'Round Maker',
+  title: "Teotale's Round Maker",
   tagline: 'Chisel plans for circles, arches and domes in Vintage Story',
   shape: 'Shape',
   arc: 'Arc',

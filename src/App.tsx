@@ -14,6 +14,7 @@ import {
 import type { Lang } from './i18n'
 import { LANGS, t } from './i18n'
 import type { Axis, Projection, Unit, View } from './types'
+import teoHello from './assets/teo-hello.png'
 
 const IS_APPLE =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -176,16 +177,6 @@ const BOOT_PARAMS = BOOT?.params ?? DEFAULTS
 const BOOT_GRID = computeDims(BOOT_PARAMS)
 const BOOT_AXIS = defaultAxis(BOOT_PARAMS.kind)
 const BOOT_LAYER_Y = BOOT?.layerY ?? defaultYLayer(BOOT_GRID)
-
-function Logo() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M3.8 12h16.4M12 3.8v16.4" stroke="currentColor" strokeWidth="0.9" opacity="0.55" />
-      <circle cx="12" cy="12" r="2.1" fill="currentColor" opacity="0.9" />
-    </svg>
-  )
-}
 
 export default function App() {
   const [params, setParams] = useState<Params>(BOOT_PARAMS)
@@ -498,7 +489,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">
-            <Logo />
+            <img src={teoHello} alt="" />
           </span>
           <div className="brand-text">
             <h1>{t(lang, 'title')}</h1>
