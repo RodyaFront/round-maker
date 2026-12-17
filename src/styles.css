@@ -1042,6 +1042,7 @@ input[type='range'] {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 
 .layer-mode svg {
@@ -1092,8 +1093,9 @@ input[type='range'] {
 
 .layer-readout {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
 }
 
 .layer-name {
@@ -1171,8 +1173,9 @@ input[type='range'] {
 
   .stage {
     order: 1;
-    height: 66vh;
-    min-height: 470px;
+    flex: 0 0 auto;
+    height: 74vh;
+    min-height: 540px;
   }
 
   .brand-text p {
@@ -1249,8 +1252,8 @@ input[type='range'] {
   }
 
   .stage {
-    height: 70vh;
-    min-height: 520px;
+    height: 84vh;
+    min-height: 660px;
   }
 
   .legend {
@@ -1295,6 +1298,7 @@ input[type='range'] {
   }
 
   .view3d-bar .layer-block {
+    flex: 1 1 100%;
     min-width: 0;
   }
 
@@ -1327,10 +1331,6 @@ input[type='range'] {
 }
 
 @media (max-width: 380px) {
-  .brand-text {
-    display: none;
-  }
-
   .lang-toggle button {
     padding: 5px 4px;
   }
